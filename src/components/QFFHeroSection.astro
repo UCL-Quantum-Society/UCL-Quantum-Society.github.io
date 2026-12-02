@@ -7,16 +7,24 @@ import Container from "./Container.astro";
 // PHOTOS: put images in /public/qff/ named event1_1.jpg, event1_2.jpg,
 // event2_1.jpg ... (event number, underscore, photo number).
 // .jpg / .jpeg / .png / .webp all work (HEIC does not).
-// Any photo that is missing shows as a labelled placeholder.
+// Each event shows exactly the photos you add (any number, numbered from 1).
+// An event with no photos yet shows labelled placeholders.
 // ---------------------------------------------------------------------------
 const dir = path.join(process.cwd(), "public", "qff");
 const files = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-const photoFor = (id: string) => {
-  const match = files.find((f) => f.toLowerCase().startsWith(`${id}.`));
-  return match ? `/qff/${match}` : null;
+const PLACEHOLDERS = 3; // slots shown for an event that has no photos yet
+const photosFor = (n: number) => {
+  const found = files
+    .map((f) => ({ f, m: f.match(new RegExp(`^event${n}_(\\d+)\\.`, "i")) }))
+    .filter((x) => x.m)
+    .sort((a, b) => Number(a.m![1]) - Number(b.m![1]))
+    .map((x) => ({ id: x.f.replace(/\.[^.]+$/, ""), src: `/qff/${x.f}` }));
+  if (found.length) return found;
+  return Array.from({ length: PLACEHOLDERS }, (_, j) => ({
+    id: `event${n}_${j + 1}`,
+    src: null as string | null,
+  }));
 };
-
-const PHOTOS_PER_EVENT = 3;
 
 const events = [
   {
@@ -69,13 +77,11 @@ const events = [
   },
 ];
 
-const recap = events.map((event, i) => ({
-  ...event,
-  photos: Array.from({ length: PHOTOS_PER_EVENT }, (_, j) => {
-    const id = `event${i + 1}_${j + 1}`;
-    return { id, src: photoFor(id) };
-  }),
-}));
+const recap = events.map((event, i) => {
+  const photos = photosFor(i + 1);
+  // An odd number of photos gets a wide first photo; an even number sits in pairs.
+  return { ...event, photos, fullFirst: photos.length % 2 === 1 };
+});
 
 // Edit this message to say thank you in your own words.
 const thanks = [
@@ -285,14 +291,14 @@ const bubbles = [
                       loading="lazy"
                       class:list={[
                         "w-full rounded-xl object-cover",
-                        j === 0 ? "col-span-2 aspect-[16/9]" : "aspect-[4/3]",
+                        event.fullFirst && j === 0 ? "col-span-2 aspect-[16/9]" : "aspect-[4/3]",
                       ]}
                     />
                   ) : (
                     <div
                       class:list={[
                         "flex items-center justify-center rounded-xl border-2 border-dashed border-qff-purple/30 bg-qff-purple/[0.04] text-sm font-medium text-qff-purple/70",
-                        j === 0 ? "col-span-2 aspect-[16/9]" : "aspect-[4/3]",
+                        event.fullFirst && j === 0 ? "col-span-2 aspect-[16/9]" : "aspect-[4/3]",
                       ]}
                     >
                       {photo.id}
